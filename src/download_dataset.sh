@@ -1,19 +1,24 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Author: brunocampos01
 # ----------------------------------- #
-URL=''
+set -euo pipefail
+
+# The original Gutenberg URL (www.gutenberg.org/files/100/old/1994-01-100.zip)
+# now returns 404, so the default is the Internet Archive copy of that file.
+DEFAULT_URL='https://web.archive.org/web/2019id_/http://www.gutenberg.org/files/100/old/1994-01-100.zip'
+URL="${DEFAULT_URL}"
 PATH_TO_SAVE=''
 
 usage() {
 cat << EOF
-Download zip dataset 
+Download and unzip the Shakespeare dataset
 
 Usage:
-    ${0} [-u "<url>"] [-p "<path_to_save>"]
+    ${0} -p "<path_to_save>" [-u "<url>"]
 EOF
 }
 
-while getopts u:p: OPT
+while getopts u:p:h OPT
 do
     case "${OPT}" in
         u)
@@ -22,26 +27,30 @@ do
         p)
             PATH_TO_SAVE="${OPTARG}"
             ;;
-        ?)
+        *)
             usage
             exit 1
             ;;
    esac
 done
 
-if [ -z "$URL" ] || [ -z "$PATH_TO_SAVE" ]; then
-        echo "Missing url=${URL} or path_to_save=${PATH_TO_SAVE}" >&2
-        usage
-        exit 1
+if [ -z "${URL}" ] || [ -z "${PATH_TO_SAVE}" ]; then
+    echo "Missing url=${URL} or path_to_save=${PATH_TO_SAVE}" >&2
+    usage
+    exit 1
 fi
 
-echo "----------------------------------------"
-echo "----------- Downloading data -----------"
-echo "----------------------------------------"
-wget -c $URL --output-document "${PATH_TO_SAVE}"/temp_file.zip
+mkdir -p "${PATH_TO_SAVE}"
+ZIP_FILE="${PATH_TO_SAVE}/temp_file.zip"
+trap 'rm -f "${ZIP_FILE}"' EXIT
 
-echo "----------------------------------------"
+echo "----------- Downloading data -----------"
+curl --fail --location --silent --show-error --output "${ZIP_FILE}" "${URL}"
+
 echo "--------------- Unzip ------------------"
-echo "----------------------------------------"
-unzip "${PATH_TO_SAVE}"/temp_file.zip -d "${PATH_TO_SAVE}"
-rm "${PATH_TO_SAVE}"/temp_file.zip
+if command -v unzip > /dev/null; then
+    unzip -o "${ZIP_FILE}" -d "${PATH_TO_SAVE}"
+else
+    python -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' \
+        "${ZIP_FILE}" "${PATH_TO_SAVE}"
+fi

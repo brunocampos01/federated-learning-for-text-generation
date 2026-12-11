@@ -1,129 +1,74 @@
+"""Helpers shared by the notebooks."""
 import os
-from typing import List, Dict
+from typing import Iterable, List, Optional, Tuple
 
 import matplotlib.pyplot as plt
-import seaborn as sns
 import pandas as pd
-
-from statsmodels.tsa.stattools import adfuller
-
-from sklearn.metrics import mean_squared_error
-from sklearn.metrics import mean_absolute_percentage_error
-
-# preprocessing
+import seaborn as sns
 from sklearn.feature_extraction.text import CountVectorizer
-from sklearn.feature_extraction.text import TfidfVectorizer
 
 
-def path_to_work(end_directory: str = 'notebooks') -> None:
-    curr_dir = os.path.dirname(os.path.realpath("__file__"))
+def path_to_work(end_directory: str = 'notebooks') -> str:
+    """Moves to the project root when called from `end_directory`."""
+    curr_dir = os.getcwd()
 
-    if curr_dir.endswith(end_directory):
+    if os.path.basename(curr_dir) == end_directory:
         os.chdir('..')
-        return f'Changed directory to: {curr_dir}'
-    else:
-        return f'Current working directory: {curr_dir}'
+        return f'Changed directory from {curr_dir} to {os.getcwd()}'
+    return f'Current working directory: {curr_dir}'
 
 
-def plot_box_plot(df: pd.core.frame.DataFrame, data_set_name: str,
-                  xlim=None) -> None:
-    """
-    Creates a seaborn boxplot including all dependent
+def plot_box_plot(df: pd.DataFrame, data_set_name: str,
+                  xlim: Optional[Tuple[float, float]] = None) -> None:
+    """Shows a horizontal seaborn boxplot with one box per column of `df`.
 
     Args:
-    data_set_name: Name of title for the boxplot
-    xlim: Set upper and lower x-limits
-
-    Returns:
-        Box plot with specified data_frame, title, and x-limits
+        df: data to plot
+        data_set_name: name shown in the title
+        xlim: lower and upper x-limits
     """
+    ax = sns.boxplot(data=df, orient='h', palette='Set2', notch=False)
     if xlim is not None:
-        plt.xlim(*xlim)
+        ax.set_xlim(*xlim)
 
-    plt.title(f"Horizontal Boxplot {data_set_name}")
-    plt.ylabel('Dependent Variables')
-    plt.xlabel('Measurement x')
-    ax = sns.boxplot(data=df,
-                     orient='h',
-                     palette='Set2',
-                     notch=False)  # red squares for outliers
-
+    ax.set_title(f"Horizontal Boxplot {data_set_name}")
+    ax.set_ylabel('Dependent Variables')
+    ax.set_xlabel('Measurement x')
     plt.show()
 
 
-def save_image(img: 'matplotlib', name: str,
-               path: str = 'reports/images/') -> None:
-    img.get_figure().savefig(f"reports/images/{name}.png")
-    print(f"{name} saved at {path}.")
+def save_image(img, name: str, path: str = 'reports') -> str:
+    """Saves a matplotlib Figure or Axes as `<path>/<name>.png`."""
+    os.makedirs(path, exist_ok=True)
+    fig = img.get_figure() if hasattr(img, 'get_figure') else img
+    filename = os.path.join(path, f'{name}.png')
+    fig.savefig(filename)
+    return f'Image saved at {filename}'
 
 
-def save_dataframe(df: pd.core.frame.DataFrame,
-                   path: str = 'data/cleansing/') -> None:
-    df.to_csv(path_or_buf=path,
-              sep=',',
-              index=False,
-              encoding='utf8')
-    print(f"saved data at {path}")
+def save_dataframe(df: pd.DataFrame, name: str,
+                   path: str = 'data/cleansing') -> str:
+    """Saves `df` as `<path>/<name>.csv`."""
+    os.makedirs(path, exist_ok=True)
+    filename = os.path.join(path, f'{name}.csv')
+    df.to_csv(path_or_buf=filename, sep=',', index=False, encoding='utf8')
+    return f'Data saved at {filename}'
 
 
-def test_stationary(timeseries: pd.core.series.Series) -> None:
-    # Calculate rolling statistics
-    rolmean = timeseries.rolling(window=30, center=False).mean()
-    rolstd = timeseries.rolling(window=30, center=False).std()
-
-    # Plot rolling statistics
-    plt.figure(figsize=(10, 6))
-    plt.plot(timeseries, color='blue', label='Original')
-    plt.plot(rolmean, color='red', label='Rolling Mean')
-    plt.plot(rolstd, color='black', label='Rolling Std')
-    plt.legend(loc='best')
-    plt.title('Rolling Mean & Standard Deviation')
-    plt.show()
-
-    # Perform Dickey-Fuller test
-    print('Results of Dickey-Fuller Test:')
-    df_test = adfuller(timeseries, autolag=None)
-    df_output = pd.Series(
-        df_test[0:4],
-        index=['Test Statistic',
-               'p-value',
-               'Lags Used',
-               'Number of Observations Used'],
-    )
-    for k, v in df_test[4].items():
-        df_output['Critical Value (%s)' % k] = v
-
-    print(df_output)
-
-
-def show_result_model(
-    df_test: pd.core.frame.DataFrame,
-    y_forecast,
-    model_name: str,
-    dict_results: Dict,
-) -> None:
-    future_forecast = pd.DataFrame(y_forecast,
-                                   index=df_test.index,
-                                   columns=['previsao'])
-    mape = mean_absolute_percentage_error(df_test, y_forecast) * 100
-    mse = mean_squared_error(df_test, y_forecast, squared=True)
-    dict_results[model_name] = [mape, mse]
-
-    pd.concat([df_test, future_forecast], axis=1).plot()
-
-    plt.legend()
-    plt.grid(True)
-    plt.xlabel("Tempo (dias)", fontsize=20)
-    plt.ylabel("Preço (R$)", fontsize=20)
-    plt.title(f'MAPE = {mape:.2f} % | MSE = {mse:.2f}', fontsize=25)
-
-
-def create_bag_of_words(list_words: pd.core.frame.DataFrame, ngram: int) -> List:
+def create_bag_of_words(list_words: Iterable[str],
+                        ngram: int) -> List[Tuple[str, int]]:
+    """Counts every n-gram (English stop words removed) in `list_words`."""
     vec = CountVectorizer(ngram_range=(ngram, ngram),
-                          stop_words="english",
+                          stop_words='english',
                           lowercase=True)
 
     bag_of_words = vec.fit_transform(list_words)
     sum_words = bag_of_words.sum(axis=0)
 
-    return [(word, sum_words[0, idx]) for word, idx in vec.vocabulary_.items()]
+    return [(word, int(sum_words[0, idx]))
+            for word, idx in vec.vocabulary_.items()]
+
+
+def get_top_n_words(bag_of_words: List[Tuple[str, int]],
+                    n_elements: int) -> List[Tuple[str, int]]:
+    return sorted(bag_of_words, key=lambda x: x[1], reverse=True)[:n_elements]

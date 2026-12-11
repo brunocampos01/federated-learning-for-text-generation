@@ -17,10 +17,11 @@ build/
 dist/
 venv/
 src.egg-info/
-data/raw/100.txt
+data/raw/*.txt
+data/raw/*.zip
 data/cleansing/data_preprocess.txt
 data/federation/users_and_plays.json
-data/federation/users_split_by_pearsons/*
+data/federation/users_split_by_persons/*
 
 
 # IDEs
@@ -28,3 +29,6 @@ data/federation/users_split_by_pearsons/*
 
 # Testing and temporary files
 .tox/
+
+# Tests
+.pytest_cache/
